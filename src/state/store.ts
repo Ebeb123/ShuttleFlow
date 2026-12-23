@@ -55,6 +55,19 @@ export type Match = {
   manual?: boolean;          // built by hand in "Build a match"
 };
 
+/**
+ * One finished game. winner/court/at/names were added later, so older saves may lack them.
+ * names keeps each player's name from when the game ended, so history survives a player being removed.
+ */
+export type GameRecord = {
+  team1: number[];
+  team2: number[];
+  winner?: 1 | 2;
+  court?: string;
+  at?: number;
+  names?: Record<number, string>;
+};
+
 /** Seats of the match you are building by hand (null = empty seat). */
 export type Draft = { team1: (number | null)[]; team2: (number | null)[] };
 const emptyDraft = (): Draft => ({ team1: [null, null], team2: [null, null] });
@@ -67,7 +80,8 @@ export type State = {
   players: Player[];
   courts: StoredCourt[];
   matches: Match[];
-  completed: { team1: number[]; team2: number[] }[]; // this session only, for "avoid repeats"
+  /** Every finished game this session: used for "avoid repeats" and the Leaderboard History tab. */
+  completed: GameRecord[];
   round: number;
   queueCounter: number;
   settings: AppSettings;
@@ -632,7 +646,17 @@ export function recordWinner(matchId: number, team: 1 | 2): void {
   const all = new Set([...m.team1, ...m.team2]);
   commit({
     ...S,
-    completed: [...S.completed, { team1: m.team1, team2: m.team2 }],
+    completed: [
+      ...S.completed,
+      {
+        team1: m.team1,
+        team2: m.team2,
+        winner: team,
+        court: S.courts.find((c) => c.court_id === m.courtId)?.name,
+        at: Date.now(),
+        names: Object.fromEntries(S.players.filter((p) => all.has(p.player_id)).map((p) => [p.player_id, p.name])),
+      },
+    ],
     matches: S.matches.map((x) => (x.id === matchId ? { ...x, stage: 'finished', winner: team } : x)),
     players: S.players.map((p) =>
       all.has(p.player_id)

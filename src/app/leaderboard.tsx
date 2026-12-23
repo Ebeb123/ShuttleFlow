@@ -6,9 +6,14 @@ import { useStore, type Player } from '../state/store';
 import { useColors } from '../theme';
 import { sc } from '../lib/ui-scale';
 import { Avatar, EmptyText, LevelBadge, List, Screen, Section, Segmented } from '../components/ui/kit';
+import { MatchHistory } from '../components/match-history';
 
-type Tab = 'wins' | 'games';
-const TABS: { value: Tab; label: string }[] = [{ value: 'wins', label: 'Most Wins' }, { value: 'games', label: 'Most Games' }];
+type Tab = 'wins' | 'games' | 'history';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'wins', label: 'Most Wins' },
+  { value: 'games', label: 'Most Games' },
+  { value: 'history', label: 'History' },
+];
 
 // #1 gold, #2 silver, #3 bronze: metal gradients with a shine, so each is clearly different.
 const MEDALS = [
@@ -20,7 +25,7 @@ const MEDALS = [
 const winRate = (p: Player) => (p.games > 0 ? p.wins / p.games : 0);
 
 /** Most Wins: wins, then higher win rate, then fewer losses. Most Games: games, then more wins. */
-function sortPlayers(list: Player[], tab: Tab): Player[] {
+function sortPlayers(list: Player[], tab: Exclude<Tab, 'history'>): Player[] {
   return [...list].sort((a, b) =>
     tab === 'wins'
       ? b.wins - a.wins || winRate(b) - winRate(a) || a.losses - b.losses || a.name.localeCompare(b.name)
@@ -34,13 +39,18 @@ const WRAP = (Platform.OS === 'web' ? { overflowWrap: 'anywhere', wordBreak: 'br
 
 export default function LeaderboardScreen() {
   const C = useColors();
-  const { players } = useStore();
+  const { players, completed } = useStore();
   const [tab, setTab] = useState<Tab>('wins');
-  const ranked = sortPlayers(players, tab);
+  const ranked = sortPlayers(players, tab === 'history' ? 'wins' : tab);
 
   return (
     <Screen title="Leaderboard" subtitle="This session only">
       <Segmented options={TABS} value={tab} onChange={setTab} />
+      {tab === 'history' ? (
+        <Section title="Match History" count={completed.length === 1 ? '1 game' : `${completed.length} games`} footer="Tap a name to see who they paired with and every game they played.">
+          <MatchHistory players={players} completed={completed} />
+        </Section>
+      ) : (
       <Section title={tab === 'wins' ? 'Most Wins' : 'Most Games'} count={ranked.length}>
         <List>
           {ranked.length === 0 ? (
@@ -83,6 +93,7 @@ export default function LeaderboardScreen() {
           )}
         </List>
       </Section>
+      )}
     </Screen>
   );
 }
